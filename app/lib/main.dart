@@ -1,13 +1,53 @@
+import 'package:flutter_edge_ai/flutter_edge_ai.dart' show FlutterEdgeAi;
+import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart'
+    show LiteRtLmEngine;
 import 'package:material_ui/material_ui.dart';
 
+import 'ai/edge_ai_model_installer.dart';
+import 'ai/edge_ai_reply_provider.dart';
+import 'ai/reply_provider.dart';
 import 'app/theme/nashra_tokens.dart';
+import 'app/widgets/model_setup_banner.dart';
+import 'application/chat_controller.dart';
+import 'application/model_setup_controller.dart';
+import 'domain/entities/chat_enums.dart';
+import 'domain/entities/message.dart';
+import 'persistence/app_database.dart';
+import 'persistence/local_stores.dart';
 
-void main() {
-  runApp(const NashraApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await FlutterEdgeAi.initialize(
+    inferenceEngines: const [LiteRtLmEngine()],
+    // Only needed if the model repo is gated; never hard-code a token.
+    huggingFaceToken: const String.fromEnvironment('HUGGINGFACE_TOKEN').isEmpty
+        ? null
+        : const String.fromEnvironment('HUGGINGFACE_TOKEN'),
+  );
+
+  final database = AppDatabase(await AppDatabase.defaultPath());
+  final stores = LocalStores(database);
+  final ReplyProvider provider = EdgeAiReplyProvider();
+  final setup = ModelSetupController(EdgeAiModelInstaller())..check();
+
+  runApp(
+    NashraApp(
+      controller: ChatController(
+        messages: stores.messages,
+        conversations: stores.conversations,
+        provider: provider,
+      ),
+      setup: setup,
+    ),
+  );
 }
 
 class NashraApp extends StatelessWidget {
-  const NashraApp({super.key});
+  const NashraApp({super.key, required this.controller, this.setup});
+
+  final ChatController controller;
+  final ModelSetupController? setup;
 
   @override
   Widget build(BuildContext context) {
@@ -23,23 +63,16 @@ class NashraApp extends StatelessWidget {
         ),
         fontFamily: NashraTypography.fontFamily,
       ),
-      home: const ChatScreen(),
+      home: ChatScreen(controller: controller, setup: setup),
     );
   }
 }
 
-class ChatMessage {
-  final String text;
-  final bool isUser;
-
-  const ChatMessage({
-    required this.text,
-    required this.isUser,
-  });
-}
-
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  const ChatScreen({super.key, required this.controller, this.setup});
+
+  final ChatController controller;
+  final ModelSetupController? setup;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -51,33 +84,25 @@ class _ChatScreenState extends State<ChatScreen> {
 
   final ScrollController _scrollController = ScrollController();
 
-  final List<ChatMessage> _messages = [
-    const ChatMessage(
-      text: NashraStrings.greeting,
-      isUser: false,
-    ),
-  ];
+  ChatController get _chat => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _chat.addListener(_scrollToEnd);
+    _chat.load();
+  }
 
   void _sendMessage() {
     final text = _messageController.text.trim();
 
     if (text.isEmpty) return;
 
-    setState(() {
-      _messages.add(
-        ChatMessage(text: text, isUser: true),
-      );
-
-      _messages.add(
-        const ChatMessage(
-          text: NashraStrings.placeholderReply,
-          isUser: false,
-        ),
-      );
-    });
-
     _messageController.clear();
+    _chat.send(text);
+  }
 
+  void _scrollToEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (_scrollController.hasClients) {
         _scrollController.animateTo(
@@ -91,6 +116,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _chat.removeListener(_scrollToEnd);
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -157,17 +183,36 @@ class _ChatScreenState extends State<ChatScreen> {
       ),
       body: Column(
         children: [
+          if (widget.setup != null) ModelSetupBanner(controller: widget.setup!),
           Expanded(
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: NashraSpacing.listPadding,
-              itemCount: _messages.length,
-              itemBuilder: (context, index) {
-                final message = _messages[index];
+            child: ListenableBuilder(
+              listenable: _chat,
+              builder: (context, _) {
+                final messages = _chat.history;
 
-                return _buildMessageBubble(message);
+                return ListView.builder(
+                  controller: _scrollController,
+                  padding: NashraSpacing.listPadding,
+                  itemCount: messages.length,
+                  itemBuilder: (context, index) {
+                    return _buildMessageBubble(messages[index]);
+                  },
+                );
               },
             ),
+          ),
+          ListenableBuilder(
+            listenable: _chat,
+            builder: (context, _) {
+              final error = _chat.errorText;
+              if (error == null) return const SizedBox.shrink();
+
+              return Container(
+                width: double.infinity,
+                padding: NashraSpacing.inputBarPadding,
+                child: Text(error, style: NashraTypography.hint),
+              );
+            },
           ),
           _buildMessageInput(),
         ],
@@ -175,8 +220,8 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
-  Widget _buildMessageBubble(ChatMessage message) {
-    final isUser = message.isUser;
+  Widget _buildMessageBubble(Message message) {
+    final isUser = message.role == MessageRole.user;
 
     return Padding(
       padding: NashraSpacing.messagePadding,
@@ -218,7 +263,7 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
               child: Text(
-                message.text,
+                message.content,
                 style: isUser
                     ? NashraTypography.userMessage
                     : NashraTypography.assistantMessage,

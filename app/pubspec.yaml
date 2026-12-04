@@ -39,6 +39,10 @@ dependencies:
     sdk: flutter
   material_ui: ^1.1.0
 
+  # On-device AI (Gemma 4 E2B via LiteRT-LM). Upgrade both together.
+  flutter_edge_ai: ^2.7.2
+  flutter_edge_ai_litertlm: ^1.21.1
+
   # Local-first persistence and stable identifiers.
   sqflite: ^2.4.6
   uuid: ^4.6.0

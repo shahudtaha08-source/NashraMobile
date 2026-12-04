@@ -27,14 +27,8 @@ void main() {
 
     expect(NashraStrings.appTitle, 'Meri Nashra');
     expect(NashraStrings.subtitle, 'Your personal companion');
-    expect(
-      NashraStrings.greeting,
-      "Assalamu Alaikum! I'm Nashra. How can I help you today?",
-    );
-    expect(
-      NashraStrings.placeholderReply,
-      "I'm here. AI connection will be added in a later step.",
-    );
+    // greeting / placeholderReply were removed on purpose: Nashra's replies
+    // come only from the model, never from hardcoded strings.
     expect(NashraStrings.inputHint, 'Message Nashra...');
   });
 

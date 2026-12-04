@@ -89,9 +89,5 @@ abstract final class NashraSizes {
 abstract final class NashraStrings {
   static const String appTitle = 'Meri Nashra';
   static const String subtitle = 'Your personal companion';
-  static const String greeting =
-      "Assalamu Alaikum! I'm Nashra. How can I help you today?";
-  static const String placeholderReply =
-      "I'm here. AI connection will be added in a later step.";
   static const String inputHint = 'Message Nashra...';
 }
