@@ -8,8 +8,11 @@ import 'ai/edge_ai_reply_provider.dart';
 import 'ai/reply_provider.dart';
 import 'app/theme/nashra_tokens.dart';
 import 'app/widgets/model_setup_banner.dart';
+import 'app/widgets/profile_sheet.dart';
 import 'application/chat_controller.dart';
 import 'application/model_setup_controller.dart';
+import 'application/profile_controller.dart';
+import 'application/profile_store.dart';
 import 'domain/entities/chat_enums.dart';
 import 'domain/entities/message.dart';
 import 'persistence/app_database.dart';
@@ -28,7 +31,10 @@ Future<void> main() async {
 
   final database = AppDatabase(await AppDatabase.defaultPath());
   final stores = LocalStores(database);
-  final ReplyProvider provider = EdgeAiReplyProvider();
+  final profile = ProfileController(SharedPreferencesProfileStore());
+  await profile.load();
+  final ReplyProvider provider =
+      EdgeAiReplyProvider(factsProvider: () => profile.facts);
   final setup = ModelSetupController(EdgeAiModelInstaller())..check();
 
   runApp(
@@ -39,15 +45,22 @@ Future<void> main() async {
         provider: provider,
       ),
       setup: setup,
+      profile: profile,
     ),
   );
 }
 
 class NashraApp extends StatelessWidget {
-  const NashraApp({super.key, required this.controller, this.setup});
+  const NashraApp({
+    super.key,
+    required this.controller,
+    this.setup,
+    this.profile,
+  });
 
   final ChatController controller;
   final ModelSetupController? setup;
+  final ProfileController? profile;
 
   @override
   Widget build(BuildContext context) {
@@ -63,16 +76,26 @@ class NashraApp extends StatelessWidget {
         ),
         fontFamily: NashraTypography.fontFamily,
       ),
-      home: ChatScreen(controller: controller, setup: setup),
+      home: ChatScreen(
+        controller: controller,
+        setup: setup,
+        profile: profile,
+      ),
     );
   }
 }
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key, required this.controller, this.setup});
+  const ChatScreen({
+    super.key,
+    required this.controller,
+    this.setup,
+    this.profile,
+  });
 
   final ChatController controller;
   final ModelSetupController? setup;
+  final ProfileController? profile;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -165,7 +188,9 @@ class _ChatScreenState extends State<ChatScreen> {
         ),
         actions: [
           IconButton(
-            onPressed: () {},
+            onPressed: widget.profile == null
+                ? null
+                : () => showProfileSheet(context, widget.profile!),
             icon: const Icon(
               Icons.more_vert_rounded,
               color: NashraColors.text,

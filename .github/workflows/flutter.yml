@@ -40,6 +40,18 @@ jobs:
           flutter-version: 3.50.0
           cache: true
       - run: flutter pub get
+      - name: Release signing (only if the secrets exist)
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > android/app/nashra-release.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=nashra\nstoreFile=nashra-release.jks\n' "$KEYSTORE_PASSWORD" "$KEYSTORE_PASSWORD" > android/key.properties
+            echo "Signing with your release key."
+          else
+            echo "No signing secrets: using the debug key (this APK cannot update an older install)."
+          fi
       # Nashra's on-device runtime (LiteRT-LM) is arm64 only.
       - run: flutter build apk --release --target-platform android-arm64
       - uses: actions/upload-artifact@v4

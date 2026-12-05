@@ -7,6 +7,8 @@ void main() {
     expect(p, contains('Never call the user bhai'));
     expect(p, contains('Never use "tu", "tera"'));
     expect(p, contains('Do not just agree'));
+    expect(p, contains('only when the user greets you with salam'));
+    expect(p, contains('whether the user is male or female'));
     expect(p, isNot(contains('WHAT YOU KNOW ABOUT THE USER')));
   });
 

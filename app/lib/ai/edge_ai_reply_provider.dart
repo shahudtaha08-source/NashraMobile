@@ -14,17 +14,29 @@ import 'reply_provider.dart';
 class EdgeAiReplyProvider implements ReplyProvider {
   EdgeAiReplyProvider({
     this.facts = const [],
+    this.factsProvider,
     this.maxContextMessages = 12,
     this.maxOutputTokens = 160,
+    this.temperature = 0.7,
+    this.topK = 40,
+    this.topP = 0.9,
   });
 
   static const int defaultMaxTokens = 2048;
   static const String modelIdentifier = 'gemma-4-e2b-it';
 
-  /// Short facts about the user, injected into the system prompt.
+  /// Fixed facts about the user, injected into the system prompt.
   final List<String> facts;
+
+  /// If set, called on every reply so edits to the profile apply at once.
+  final List<String> Function()? factsProvider;
   final int maxContextMessages;
   final int maxOutputTokens;
+
+  /// Sampling, same values that were tested in Colab.
+  final double temperature;
+  final int topK;
+  final double topP;
 
   @override
   Future<ReplyResult> reply(List<Message> history) async {
@@ -37,8 +49,12 @@ class EdgeAiReplyProvider implements ReplyProvider {
       final model =
           await edge.FlutterEdgeAi.getActiveModel(maxTokens: defaultMaxTokens);
       final chat = await model.openChat(
-        systemInstruction: NashraPrompt.build(facts: facts),
+        systemInstruction:
+            NashraPrompt.build(facts: factsProvider?.call() ?? facts),
         maxOutputTokens: maxOutputTokens,
+        temperature: temperature,
+        topK: topK,
+        topP: topP,
       );
       try {
         if (turn.context.isNotEmpty) {

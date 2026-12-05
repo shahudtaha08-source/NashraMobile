@@ -40,6 +40,7 @@ dependencies:
   material_ui: ^1.1.0
 
   # On-device AI (Gemma 4 E2B via LiteRT-LM). Upgrade both together.
+  shared_preferences: ^2.5.0
   flutter_edge_ai: ^2.7.2
   flutter_edge_ai_litertlm: ^1.21.1
 
