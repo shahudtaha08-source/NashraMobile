@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_edge_ai/flutter_edge_ai.dart' as edge;
 
 import '../domain/entities/chat_enums.dart';
@@ -17,9 +19,11 @@ class EdgeAiReplyProvider implements ReplyProvider {
     this.factsProvider,
     this.maxContextMessages = 12,
     this.maxOutputTokens = 160,
+    this.useSampling = false,
     this.temperature = 0.7,
     this.topK = 40,
     this.topP = 0.9,
+    this.responseTimeout = const Duration(seconds: 120),
   });
 
   static const int defaultMaxTokens = 2048;
@@ -33,10 +37,15 @@ class EdgeAiReplyProvider implements ReplyProvider {
   final int maxContextMessages;
   final int maxOutputTokens;
 
-  /// Sampling, same values that were tested in Colab.
+  /// Sampling overrides. Off by default: the first on-device build answered
+  /// with the engine's own defaults. Turn on only after checking on the phone.
+  final bool useSampling;
   final double temperature;
   final int topK;
   final double topP;
+
+  /// Longest silence tolerated while the model streams its answer.
+  final Duration responseTimeout;
 
   @override
   Future<ReplyResult> reply(List<Message> history) async {
@@ -48,14 +57,20 @@ class EdgeAiReplyProvider implements ReplyProvider {
     try {
       final model =
           await edge.FlutterEdgeAi.getActiveModel(maxTokens: defaultMaxTokens);
-      final chat = await model.openChat(
-        systemInstruction:
-            NashraPrompt.build(facts: factsProvider?.call() ?? facts),
-        maxOutputTokens: maxOutputTokens,
-        temperature: temperature,
-        topK: topK,
-        topP: topP,
-      );
+      final systemPrompt =
+          NashraPrompt.build(facts: factsProvider?.call() ?? facts);
+      final chat = useSampling
+          ? await model.openChat(
+              systemInstruction: systemPrompt,
+              maxOutputTokens: maxOutputTokens,
+              temperature: temperature,
+              topK: topK,
+              topP: topP,
+            )
+          : await model.openChat(
+              systemInstruction: systemPrompt,
+              maxOutputTokens: maxOutputTokens,
+            );
       try {
         if (turn.context.isNotEmpty) {
           await chat.clearHistory(
@@ -70,8 +85,19 @@ class EdgeAiReplyProvider implements ReplyProvider {
         );
 
         final buffer = StringBuffer();
-        await for (final response in chat.generateChatResponseAsync()) {
-          if (response is edge.TextResponse) buffer.write(response.token);
+        try {
+          await for (final response
+              in chat.generateChatResponseAsync().timeout(responseTimeout)) {
+            if (response is edge.TextResponse) buffer.write(response.token);
+          }
+        } on TimeoutException {
+          if (buffer.isEmpty) {
+            throw ReplyUnavailableException(
+              'Model ne ${responseTimeout.inSeconds} second tak kuch nahi '
+              'bheja. App band karke dobara kholo.',
+            );
+          }
+          // Text arrived but the stream never closed: use what we have.
         }
 
         final text = buffer.toString().trim();

@@ -17,6 +17,7 @@ class ChatController extends ChangeNotifier {
     required this.provider,
     this.userId = 'local-user',
     this.deviceId = 'local-device',
+    this.replyTimeout = const Duration(minutes: 4),
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -25,6 +26,9 @@ class ChatController extends ChangeNotifier {
   final ReplyProvider provider;
   final String userId;
   final String deviceId;
+
+  /// Backstop: if the provider never answers, show an error instead of waiting.
+  final Duration replyTimeout;
   final DateTime Function() _clock;
 
   final List<Message> _messages = [];
@@ -93,7 +97,15 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
 
     try {
-      final result = await provider.reply(List.unmodifiable(_messages));
+      final result = await provider
+          .reply(List.unmodifiable(_messages))
+          .timeout(
+            replyTimeout,
+            onTimeout: () => throw ReplyUnavailableException(
+              'Jawab ${replyTimeout.inSeconds} second mein bhi nahi aaya. '
+              'App band karke dobara kholo.',
+            ),
+          );
       final replyTime = _now();
       final assistantMessage = Message(
         id: Ids.newMessageId(),
@@ -113,7 +125,7 @@ class ChatController extends ChangeNotifier {
     } on ReplyUnavailableException catch (e) {
       _errorText = e.reason;
     } catch (e) {
-      _errorText = 'Reply failed: $e';
+      _errorText = 'Reply failed (${e.runtimeType}): $e';
     } finally {
       _isReplying = false;
       notifyListeners();

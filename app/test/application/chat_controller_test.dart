@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:meri_nashra/ai/reply_provider.dart';
 import 'package:meri_nashra/ai/unavailable_reply_provider.dart';
@@ -6,6 +8,12 @@ import 'package:meri_nashra/domain/entities/chat_enums.dart';
 import 'package:meri_nashra/domain/entities/message.dart';
 
 import '../support/in_memory_repositories.dart';
+
+class _HangProvider implements ReplyProvider {
+  @override
+  Future<ReplyResult> reply(List<Message> history) =>
+      Completer<ReplyResult>().future;
+}
 
 class _EchoProvider implements ReplyProvider {
   @override
@@ -77,5 +85,20 @@ void main() {
     await chat.send('   ');
 
     expect(chat.history, isEmpty);
+  });
+
+  test('a provider that never answers ends in a visible error', () async {
+    final chat = ChatController(
+      messages: messages,
+      conversations: conversations,
+      provider: _HangProvider(),
+      replyTimeout: const Duration(milliseconds: 50),
+    );
+    await chat.load();
+    await chat.send('hello');
+
+    expect(chat.isReplying, isFalse);
+    expect(chat.errorText, contains('nahi aaya'));
+    expect(chat.history.map((m) => m.content), ['hello']);
   });
 }

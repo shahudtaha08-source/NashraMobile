@@ -9,6 +9,7 @@ import 'ai/reply_provider.dart';
 import 'app/theme/nashra_tokens.dart';
 import 'app/widgets/model_setup_banner.dart';
 import 'app/widgets/profile_sheet.dart';
+import 'app/widgets/typing_indicator.dart';
 import 'application/chat_controller.dart';
 import 'application/model_setup_controller.dart';
 import 'application/profile_controller.dart';
@@ -218,8 +219,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 return ListView.builder(
                   controller: _scrollController,
                   padding: NashraSpacing.listPadding,
-                  itemCount: messages.length,
+                  itemCount: messages.length + (_chat.isReplying ? 1 : 0),
                   itemBuilder: (context, index) {
+                    if (index == messages.length) {
+                      return const TypingIndicator();
+                    }
                     return _buildMessageBubble(messages[index]);
                   },
                 );
@@ -234,8 +238,16 @@ class _ChatScreenState extends State<ChatScreen> {
 
               return Container(
                 width: double.infinity,
-                padding: NashraSpacing.inputBarPadding,
-                child: Text(error, style: NashraTypography.hint),
+                margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).colorScheme.errorContainer,
+                  borderRadius: BorderRadius.circular(NashraSizes.bubbleRadius),
+                ),
+                child: SelectableText(
+                  error,
+                  style: NashraTypography.assistantMessage,
+                ),
               );
             },
           ),
