@@ -107,4 +107,16 @@ void main() {
     ]);
     expect(t.context[1].text, 'Wa alaikum assalam');
   });
+
+  test('salam spellings are recognised on both sides', () {
+    final t = prepareTurn([
+      _m(_user, 'Salaam', 0),
+      _m(_bot, 'Wassalam. Kaise ho?', 1),
+      _m(_user, 'theek hoon', 2),
+      _m(_bot, 'Walaikum assalam. Achha hai.', 3),
+      _m(_user, 'aur sunao', 4),
+    ]);
+    expect(t.context[1].text, 'Wassalam. Kaise ho?'); // user greeted
+    expect(t.context[3].text, 'Achha hai.'); // not a greeting: opening removed
+  });
 }

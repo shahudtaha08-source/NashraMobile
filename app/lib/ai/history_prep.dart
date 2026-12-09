@@ -27,9 +27,9 @@ class PreparedTurn {
   final String newest;
 }
 
-final RegExp _userGreeted = RegExp(r'sal+a+m|slm', caseSensitive: false);
+final RegExp _userGreeted = RegExp(r'sa+l+a+m|slm', caseSensitive: false);
 final RegExp _leadingSalam = RegExp(
-  r'^\s*(wa\s*)?(alaikum|alaykum|alaikom|aleikum)\s*(us\s*)?sal+a+m[\s.,!]*',
+  r'^\s*(?:wa\s*)?(?:a?laikum|a?laykum|a?laikom|a?leikum)?\s*[au]?s+a+l+a+m[\s.,!]*',
   caseSensitive: false,
 );
 
