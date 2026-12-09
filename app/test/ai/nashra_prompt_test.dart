@@ -9,6 +9,9 @@ void main() {
     expect(p, contains('Do not just agree'));
     expect(p, contains('only when the user greets you with salam'));
     expect(p, contains('whether the user is male or female'));
+    expect(p, contains('work out its meaning from the words around it'));
+    expect(p, contains('Do not ask the same question twice'));
+    expect(p, contains('EXAMPLES OF THE STYLE'));
     expect(p, isNot(contains('WHAT YOU KNOW ABOUT THE USER')));
   });
 

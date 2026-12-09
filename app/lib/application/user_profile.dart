@@ -7,6 +7,7 @@ class UserProfile {
     this.name = '',
     this.gender = UserGender.unspecified,
     this.notes = '',
+    this.useSampling = false,
   });
 
   static const UserProfile empty = UserProfile();
@@ -20,11 +21,20 @@ class UserProfile {
   /// Free text, one fact per line (for example "Engineering student").
   final String notes;
 
-  UserProfile copyWith({String? name, UserGender? gender, String? notes}) {
+  /// Experimental: random sampling for more varied answers (off by default).
+  final bool useSampling;
+
+  UserProfile copyWith({
+    String? name,
+    UserGender? gender,
+    String? notes,
+    bool? useSampling,
+  }) {
     return UserProfile(
       name: name ?? this.name,
       gender: gender ?? this.gender,
       notes: notes ?? this.notes,
+      useSampling: useSampling ?? this.useSampling,
     );
   }
 

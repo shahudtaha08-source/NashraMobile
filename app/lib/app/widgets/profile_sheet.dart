@@ -30,6 +30,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
   late final TextEditingController _name;
   late final TextEditingController _notes;
   late UserGender _gender;
+  late bool _useSampling;
 
   @override
   void initState() {
@@ -38,6 +39,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     _name = TextEditingController(text: p.name);
     _notes = TextEditingController(text: p.notes);
     _gender = p.gender;
+    _useSampling = p.useSampling;
   }
 
   @override
@@ -54,6 +56,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
         name: _name.text.trim(),
         gender: _gender,
         notes: _notes.text.trim(),
+        useSampling: _useSampling,
       ),
     );
     navigator.pop();
@@ -117,7 +120,18 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                 border: OutlineInputBorder(),
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              key: const Key('profile_sampling'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Experimental: zyada natural jawab'),
+              subtitle: const Text(
+                'Random sampling. Agar jawab aana band ho jaye to isse off karo.',
+              ),
+              value: _useSampling,
+              onChanged: (v) => setState(() => _useSampling = v),
+            ),
+            const SizedBox(height: 8),
             SizedBox(
               width: double.infinity,
               child: FilledButton(

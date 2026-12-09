@@ -17,12 +17,13 @@ class EdgeAiReplyProvider implements ReplyProvider {
   EdgeAiReplyProvider({
     this.facts = const [],
     this.factsProvider,
-    this.maxContextMessages = 12,
+    this.samplingProvider,
+    this.maxContextMessages = 8,
     this.maxOutputTokens = 160,
     this.useSampling = false,
-    this.temperature = 0.7,
+    this.temperature = 0.8,
     this.topK = 40,
-    this.topP = 0.9,
+    this.topP = 0.95,
     this.responseTimeout = const Duration(seconds: 120),
   });
 
@@ -40,6 +41,9 @@ class EdgeAiReplyProvider implements ReplyProvider {
   /// Sampling overrides. Off by default: the first on-device build answered
   /// with the engine's own defaults. Turn on only after checking on the phone.
   final bool useSampling;
+
+  /// If set, decides per reply whether sampling is on (profile switch).
+  final bool Function()? samplingProvider;
   final double temperature;
   final int topK;
   final double topP;
@@ -59,7 +63,8 @@ class EdgeAiReplyProvider implements ReplyProvider {
           await edge.FlutterEdgeAi.getActiveModel(maxTokens: defaultMaxTokens);
       final systemPrompt =
           NashraPrompt.build(facts: factsProvider?.call() ?? facts);
-      final chat = useSampling
+      final sampling = samplingProvider?.call() ?? useSampling;
+      final chat = sampling
           ? await model.openChat(
               systemInstruction: systemPrompt,
               maxOutputTokens: maxOutputTokens,

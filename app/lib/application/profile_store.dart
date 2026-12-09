@@ -11,6 +11,7 @@ class SharedPreferencesProfileStore implements ProfileStore {
   static const _name = 'profile.name';
   static const _gender = 'profile.gender';
   static const _notes = 'profile.notes';
+  static const _sampling = 'profile.sampling';
 
   @override
   Future<UserProfile> load() async {
@@ -23,6 +24,7 @@ class SharedPreferencesProfileStore implements ProfileStore {
         orElse: () => UserGender.unspecified,
       ),
       notes: prefs.getString(_notes) ?? '',
+      useSampling: prefs.getBool(_sampling) ?? false,
     );
   }
 
@@ -32,5 +34,6 @@ class SharedPreferencesProfileStore implements ProfileStore {
     await prefs.setString(_name, profile.name);
     await prefs.setString(_gender, profile.gender.name);
     await prefs.setString(_notes, profile.notes);
+    await prefs.setBool(_sampling, profile.useSampling);
   }
 }

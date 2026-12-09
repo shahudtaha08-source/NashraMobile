@@ -37,6 +37,11 @@ void main() {
         UserProfile.maxNoteLength);
   });
 
+  test('sampling is off by default and copyWith can turn it on', () {
+    expect(UserProfile.empty.useSampling, isFalse);
+    expect(UserProfile.empty.copyWith(useSampling: true).useSampling, isTrue);
+  });
+
   test('copyWith changes only what is given', () {
     const p = UserProfile(name: 'A', gender: UserGender.male, notes: 'n');
     final q = p.copyWith(name: 'B');

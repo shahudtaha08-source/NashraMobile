@@ -85,4 +85,26 @@ void main() {
     ]);
     expect(t.context.map((m) => m.text), ['a', 'b']);
   });
+
+  test('repeated salam openings are dropped when the user did not greet', () {
+    final t = prepareTurn([
+      _m(_user, 'Assalamalaikum', 0),
+      _m(_bot, 'Wa alaikum assalam. Kaise ho?', 1),
+      _m(_user, 'Alhamdulillah theek hoon', 2),
+      _m(_bot, 'Wa alaikum assalam. Main bhi theek hoon.', 3),
+      _m(_user, 'college gaya tha', 4),
+    ]);
+    expect(t.context[1].text, 'Wa alaikum assalam. Kaise ho?'); // user greeted
+    expect(t.context[3].text, 'Main bhi theek hoon.'); // opening removed
+    expect(t.newest, 'college gaya tha');
+  });
+
+  test('a reply that is only a salam is kept as it is', () {
+    final t = prepareTurn([
+      _m(_user, 'hello', 0),
+      _m(_bot, 'Wa alaikum assalam', 1),
+      _m(_user, 'ok', 2),
+    ]);
+    expect(t.context[1].text, 'Wa alaikum assalam');
+  });
 }

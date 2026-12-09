@@ -42,6 +42,9 @@ void main() {
     await tester.enterText(find.byKey(const Key('profile_notes')), 'Student');
     await tester.tap(find.text('Male'));
     await tester.pump();
+    await tester.ensureVisible(find.byKey(const Key('profile_sampling')));
+    await tester.tap(find.byKey(const Key('profile_sampling')));
+    await tester.pump();
     await tester.ensureVisible(find.text('Save'));
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();
@@ -49,6 +52,7 @@ void main() {
     expect(controller.profile.name, 'Taha');
     expect(controller.profile.gender, UserGender.male);
     expect(controller.profile.notes, 'Student');
+    expect(controller.profile.useSampling, isTrue);
     expect(store.saved.name, 'Taha');
     expect(find.text('Save'), findsNothing); // sheet closed
   });

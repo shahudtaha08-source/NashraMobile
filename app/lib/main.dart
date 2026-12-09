@@ -34,8 +34,10 @@ Future<void> main() async {
   final stores = LocalStores(database);
   final profile = ProfileController(SharedPreferencesProfileStore());
   await profile.load();
-  final ReplyProvider provider =
-      EdgeAiReplyProvider(factsProvider: () => profile.facts);
+  final ReplyProvider provider = EdgeAiReplyProvider(
+    factsProvider: () => profile.facts,
+    samplingProvider: () => profile.profile.useSampling,
+  );
   final setup = ModelSetupController(EdgeAiModelInstaller())..check();
 
   runApp(

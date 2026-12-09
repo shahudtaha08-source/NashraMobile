@@ -27,6 +27,34 @@ class PreparedTurn {
   final String newest;
 }
 
+final RegExp _userGreeted = RegExp(r'sal+a+m|slm', caseSensitive: false);
+final RegExp _leadingSalam = RegExp(
+  r'^\s*(wa\s*)?(alaikum|alaykum|alaikom|aleikum)\s*(us\s*)?sal+a+m[\s.,!]*',
+  caseSensitive: false,
+);
+
+/// Small models copy their own earlier openings. If Nashra answered a salam in
+/// an earlier turn, drop that opening from replayed answers to messages that
+/// were not greetings, so it does not become a habit.
+List<TurnMessage> _withoutRepeatedSalam(List<TurnMessage> turns) {
+  final result = <TurnMessage>[];
+  for (var i = 0; i < turns.length; i++) {
+    final turn = turns[i];
+    final userGreeted = i > 0 && turns[i - 1].isUser
+        ? _userGreeted.hasMatch(turns[i - 1].text)
+        : false;
+    if (!turn.isUser && !userGreeted) {
+      final stripped = turn.text.replaceFirst(_leadingSalam, '').trim();
+      if (stripped.isNotEmpty) {
+        result.add(TurnMessage(isUser: false, text: stripped));
+        continue;
+      }
+    }
+    result.add(turn);
+  }
+  return result;
+}
+
 /// Turns saved history into a [PreparedTurn].
 ///
 /// * unanswered user messages at the end (for example sent while no model was
@@ -36,7 +64,7 @@ class PreparedTurn {
 ///   user message.
 PreparedTurn prepareTurn(
   List<Message> history, {
-  int maxContextMessages = 12,
+  int maxContextMessages = 8,
 }) {
   final lastAssistant =
       history.lastIndexWhere((m) => m.role == MessageRole.assistant);
@@ -69,5 +97,8 @@ PreparedTurn prepareTurn(
   while (context.isNotEmpty && !context.first.isUser) {
     context = context.sublist(1);
   }
-  return PreparedTurn(context: context, newest: newest);
+  return PreparedTurn(
+    context: _withoutRepeatedSalam(context),
+    newest: newest,
+  );
 }
