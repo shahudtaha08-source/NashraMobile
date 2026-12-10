@@ -2,10 +2,12 @@ import 'dart:async';
 
 import 'package:flutter_edge_ai/flutter_edge_ai.dart' as edge;
 
+import '../application/user_profile.dart';
 import '../domain/entities/chat_enums.dart';
 import '../domain/entities/message.dart';
 import 'history_prep.dart';
 import 'nashra_prompt.dart';
+import 'reply_cleanup.dart';
 import 'reply_provider.dart';
 
 /// Answers with Gemma 4 E2B running on the phone (LiteRT-LM via flutter_edge_ai).
@@ -18,6 +20,7 @@ class EdgeAiReplyProvider implements ReplyProvider {
     this.facts = const [],
     this.factsProvider,
     this.samplingProvider,
+    this.genderProvider,
     this.maxContextMessages = 8,
     this.maxOutputTokens = 160,
     this.useSampling = false,
@@ -44,6 +47,9 @@ class EdgeAiReplyProvider implements ReplyProvider {
 
   /// If set, decides per reply whether sampling is on (profile switch).
   final bool Function()? samplingProvider;
+
+  /// The user's gender, used to fix verbs that address them.
+  final UserGender Function()? genderProvider;
   final double temperature;
   final int topK;
   final double topP;
@@ -109,8 +115,13 @@ class EdgeAiReplyProvider implements ReplyProvider {
         if (text.isEmpty) {
           throw const ReplyUnavailableException('Model ne khali jawab diya, dobara try karo.');
         }
+        final cleaned = cleanReply(
+          userMessage: turn.newest,
+          reply: text,
+          gender: genderProvider?.call() ?? UserGender.unspecified,
+        );
         return ReplyResult(
-          text: text,
+          text: cleaned.isEmpty ? text : cleaned,
           modelIdentifier: modelIdentifier,
           source: ModelSource.local,
         );

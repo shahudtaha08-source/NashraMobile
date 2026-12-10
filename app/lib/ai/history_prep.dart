@@ -1,5 +1,6 @@
 import '../domain/entities/chat_enums.dart';
 import '../domain/entities/message.dart';
+import 'reply_cleanup.dart';
 
 /// One chat turn in a plugin-independent shape.
 class TurnMessage {
@@ -27,12 +28,6 @@ class PreparedTurn {
   final String newest;
 }
 
-final RegExp _userGreeted = RegExp(r'sa+l+a+m|slm', caseSensitive: false);
-final RegExp _leadingSalam = RegExp(
-  r'^\s*(?:wa\s*)?(?:a?laikum|a?laykum|a?laikom|a?leikum)?\s*[au]?s+a+l+a+m[\s.,!]*',
-  caseSensitive: false,
-);
-
 /// Small models copy their own earlier openings. If Nashra answered a salam in
 /// an earlier turn, drop that opening from replayed answers to messages that
 /// were not greetings, so it does not become a habit.
@@ -41,14 +36,11 @@ List<TurnMessage> _withoutRepeatedSalam(List<TurnMessage> turns) {
   for (var i = 0; i < turns.length; i++) {
     final turn = turns[i];
     final userGreeted = i > 0 && turns[i - 1].isUser
-        ? _userGreeted.hasMatch(turns[i - 1].text)
+        ? looksLikeSalam(turns[i - 1].text)
         : false;
     if (!turn.isUser && !userGreeted) {
-      final stripped = turn.text.replaceFirst(_leadingSalam, '').trim();
-      if (stripped.isNotEmpty) {
-        result.add(TurnMessage(isUser: false, text: stripped));
-        continue;
-      }
+      result.add(TurnMessage(isUser: false, text: stripLeadingSalam(turn.text)));
+      continue;
     }
     result.add(turn);
   }

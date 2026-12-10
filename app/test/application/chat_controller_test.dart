@@ -101,4 +101,23 @@ void main() {
     expect(chat.errorText, contains('nahi aaya'));
     expect(chat.history.map((m) => m.content), ['hello']);
   });
+
+  test('clear removes every message and it stays cleared after a reload',
+      () async {
+    final chat = build(_EchoProvider());
+    await chat.load();
+    await chat.send('one');
+    expect(chat.history.length, 2);
+
+    await chat.clear();
+    expect(chat.history, isEmpty);
+    expect(chat.errorText, isNull);
+
+    final reopened = build(_EchoProvider());
+    await reopened.load();
+    expect(reopened.history, isEmpty);
+
+    await reopened.send('fresh start');
+    expect(reopened.history.first.content, 'fresh start');
+  });
 }

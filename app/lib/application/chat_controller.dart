@@ -71,6 +71,19 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Removes every message of the open chat (they are marked deleted in the
+  /// database and disappear from the screen).
+  Future<void> clear() async {
+    if (_conversation == null || _isReplying) return;
+    final deletedAt = _now();
+    for (final message in List<Message>.of(_messages)) {
+      await messages.markDeleted(message.id, deletedAtUtc: deletedAt);
+    }
+    _messages.clear();
+    _errorText = null;
+    notifyListeners();
+  }
+
   Future<void> send(String raw) async {
     final text = raw.trim();
     final conversation = _conversation;

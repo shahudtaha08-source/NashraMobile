@@ -37,6 +37,7 @@ Future<void> main() async {
   final ReplyProvider provider = EdgeAiReplyProvider(
     factsProvider: () => profile.facts,
     samplingProvider: () => profile.profile.useSampling,
+    genderProvider: () => profile.profile.gender,
   );
   final setup = ModelSetupController(EdgeAiModelInstaller())..check();
 
@@ -88,6 +89,8 @@ class NashraApp extends StatelessWidget {
   }
 }
 
+enum _MenuAction { profile, clearChat }
+
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
     super.key,
@@ -117,6 +120,29 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _chat.addListener(_scrollToEnd);
     _chat.load();
+  }
+
+  Future<void> _confirmClearChat() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Chat saaf karein?'),
+        content: const Text(
+          'Ye saari baatein chat se hat jayengi. Isse wapas nahi la sakte.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Nahi'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Haan, saaf karo'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) await _chat.clear();
   }
 
   void _sendMessage() {
@@ -190,14 +216,31 @@ class _ChatScreenState extends State<ChatScreen> {
           ],
         ),
         actions: [
-          IconButton(
-            onPressed: widget.profile == null
-                ? null
-                : () => showProfileSheet(context, widget.profile!),
+          PopupMenuButton<_MenuAction>(
             icon: const Icon(
               Icons.more_vert_rounded,
               color: NashraColors.text,
             ),
+            onSelected: (action) {
+              switch (action) {
+                case _MenuAction.profile:
+                  final profile = widget.profile;
+                  if (profile != null) showProfileSheet(context, profile);
+                case _MenuAction.clearChat:
+                  _confirmClearChat();
+              }
+            },
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: _MenuAction.profile,
+                enabled: widget.profile != null,
+                child: const Text('Apne baare mein'),
+              ),
+              const PopupMenuItem(
+                value: _MenuAction.clearChat,
+                child: Text('Chat saaf karo'),
+              ),
+            ],
           ),
           SizedBox(width: NashraSpacing.appBarActionsTrailing),
         ],
