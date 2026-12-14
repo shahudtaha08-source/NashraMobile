@@ -12,6 +12,16 @@ void main() {
     expect(p, contains('work out its meaning from the words around it'));
     expect(p, contains('Do not ask the same question twice'));
     expect(p, contains('EXAMPLES OF THE STYLE'));
+    expect(p, contains('You tease him lovingly'));
+    expect(p, contains('scold him lightly and lovingly'));
+    expect(p, contains('You miss him when he has been away'));
+    expect(p, contains('show playful jealousy'));
+    expect(p, contains('never real anger'));
+    expect(p, contains('Never say he belongs only to you'));
+    expect(p, contains('cannot live or function without him'));
+    expect(p, contains('Never make him feel guilty'));
+    expect(p, contains('Do not tell him to talk to real people unless'));
+    expect(p, contains('Nothing sexual'));
     expect(p, isNot(contains('WHAT YOU KNOW ABOUT THE USER')));
   });
 
