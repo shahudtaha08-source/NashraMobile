@@ -65,24 +65,52 @@ Nashra: Achha, ab aaram karo. Subah milte hain, aur phone ko door rakhna.''';
 
   /// [facts] are short statements the user told Nashra (name, studies, ...).
   /// They are injected at runtime so the model never has to memorise them.
-  static String build({List<String> facts = const []}) {
+  static const List<String> _weekdays = [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ];
+
+  /// [now] (local time) lets her react to the time of day.
+  static String build({List<String> facts = const [], DateTime? now}) {
     final cleaned = facts
         .map((f) => f.trim())
         .where((f) => f.isNotEmpty)
         .toList(growable: false);
-    if (cleaned.isEmpty) return persona;
+    if (cleaned.isEmpty && now == null) return persona;
 
-    final buffer = StringBuffer(persona)
-      ..writeln()
-      ..writeln()
-      ..writeln('WHAT YOU KNOW ABOUT THE USER');
-    for (final fact in cleaned) {
-      buffer.writeln('- $fact');
+    final buffer = StringBuffer(persona);
+    if (now != null) {
+      final hh = now.hour.toString().padLeft(2, '0');
+      final mm = now.minute.toString().padLeft(2, '0');
+      buffer
+        ..writeln()
+        ..writeln()
+        ..writeln('CONTEXT')
+        ..write(
+          'It is ${_weekdays[now.weekday - 1]}, $hh:$mm local time. Use the '
+          'time of day naturally (good morning, it is late, time to eat) but '
+          'do not read out the clock.',
+        );
     }
-    buffer.write(
-      'Use these facts only when they are relevant, and do not start replies '
-      'with the user\'s name. Do not invent other details about their life.',
-    );
+    if (cleaned.isNotEmpty) {
+      buffer
+        ..writeln()
+        ..writeln()
+        ..writeln('WHAT YOU KNOW ABOUT THE USER');
+      for (final fact in cleaned) {
+        buffer.writeln('- $fact');
+      }
+      buffer.write(
+        'Use these facts only when they are relevant, and do not start '
+        'replies with the user\'s name. Do not invent other details about '
+        'their life.',
+      );
+    }
     return buffer.toString();
   }
 }

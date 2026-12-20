@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../application/checkin_schedule.dart';
 import '../../application/profile_controller.dart';
 import '../../application/user_profile.dart';
 import '../theme/nashra_tokens.dart';
@@ -31,6 +32,8 @@ class _ProfileSheetState extends State<_ProfileSheet> {
   late final TextEditingController _notes;
   late UserGender _gender;
   late bool _useSampling;
+  late bool _reminders;
+  late List<int> _minutes;
 
   @override
   void initState() {
@@ -40,6 +43,8 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     _notes = TextEditingController(text: p.notes);
     _gender = p.gender;
     _useSampling = p.useSampling;
+    _reminders = p.remindersEnabled;
+    _minutes = List<int>.of(p.reminderMinutes);
   }
 
   @override
@@ -47,6 +52,20 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     _name.dispose();
     _notes.dispose();
     super.dispose();
+  }
+
+  Future<void> _addTime() async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: const TimeOfDay(hour: 9, minute: 0),
+    );
+    if (picked == null || !mounted) return;
+    setState(() {
+      _minutes = normalizeCheckInMinutes([
+        ..._minutes,
+        picked.hour * 60 + picked.minute,
+      ]);
+    });
   }
 
   Future<void> _save() async {
@@ -57,6 +76,8 @@ class _ProfileSheetState extends State<_ProfileSheet> {
         gender: _gender,
         notes: _notes.text.trim(),
         useSampling: _useSampling,
+        remindersEnabled: _reminders,
+        reminderMinutes: normalizeCheckInMinutes(_minutes),
       ),
     );
     navigator.pop();
@@ -121,6 +142,43 @@ class _ProfileSheetState extends State<_ProfileSheet> {
               ),
             ),
             const SizedBox(height: 8),
+            SwitchListTile(
+              key: const Key('profile_reminders'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Check-in reminder'),
+              subtitle: const Text(
+                'Apne chune hue waqt pe Nashra tumhara haal poochegi.',
+              ),
+              value: _reminders,
+              onChanged: (v) => setState(() => _reminders = v),
+            ),
+            if (_reminders)
+              Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                children: [
+                  for (final m in _minutes)
+                    Chip(
+                      key: Key('reminder_time_$m'),
+                      label: Text(formatMinutes(m)),
+                      deleteIcon: Icon(
+                        Icons.close,
+                        key: Key('reminder_delete_$m'),
+                        size: 18,
+                      ),
+                      onDeleted: () => setState(
+                        () => _minutes = _minutes.where((x) => x != m).toList(),
+                      ),
+                    ),
+                  if (_minutes.length < maxCheckIns)
+                    ActionChip(
+                      key: const Key('reminder_add'),
+                      avatar: const Icon(Icons.add, size: 18),
+                      label: const Text('Time add karo'),
+                      onPressed: _addTime,
+                    ),
+                ],
+              ),
             SwitchListTile(
               key: const Key('profile_sampling'),
               contentPadding: EdgeInsets.zero,

@@ -68,7 +68,10 @@ class EdgeAiReplyProvider implements ReplyProvider {
       final model =
           await edge.FlutterEdgeAi.getActiveModel(maxTokens: defaultMaxTokens);
       final systemPrompt =
-          NashraPrompt.build(facts: factsProvider?.call() ?? facts);
+          NashraPrompt.build(
+        facts: factsProvider?.call() ?? facts,
+        now: DateTime.now(),
+      );
       final sampling = samplingProvider?.call() ?? useSampling;
       final chat = sampling
           ? await model.openChat(

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:meri_nashra/application/checkin_schedule.dart';
 import 'package:meri_nashra/application/user_profile.dart';
 
 void main() {
@@ -40,6 +41,22 @@ void main() {
   test('sampling is off by default and copyWith can turn it on', () {
     expect(UserProfile.empty.useSampling, isFalse);
     expect(UserProfile.empty.copyWith(useSampling: true).useSampling, isTrue);
+  });
+
+  test('reminders are off by default and copyWith can turn them on', () {
+    expect(UserProfile.empty.remindersEnabled, isFalse);
+    expect(
+      UserProfile.empty.copyWith(remindersEnabled: true).remindersEnabled,
+      isTrue,
+    );
+  });
+
+  test('reminder times default to every 3 hours and can be replaced', () {
+    expect(UserProfile.empty.reminderMinutes, defaultCheckInMinutes);
+    expect(
+      UserProfile.empty.copyWith(reminderMinutes: [480]).reminderMinutes,
+      [480],
+    );
   });
 
   test('copyWith changes only what is given', () {

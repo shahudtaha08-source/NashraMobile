@@ -36,4 +36,21 @@ void main() {
   test('only blank facts behaves like no facts', () {
     expect(NashraPrompt.build(facts: [' ', '']), NashraPrompt.persona);
   });
+
+  test('the time of day is added only when given', () {
+    expect(NashraPrompt.build(), isNot(contains('CONTEXT')));
+
+    final p = NashraPrompt.build(now: DateTime(2026, 1, 6, 21, 5)); // Tuesday
+    expect(p, contains('CONTEXT'));
+    expect(p, contains('It is Tuesday, 21:05 local time'));
+  });
+
+  test('time and facts can be combined', () {
+    final p = NashraPrompt.build(
+      facts: ['Name: Taha'],
+      now: DateTime(2026, 1, 4, 7, 30), // Sunday
+    );
+    expect(p, contains('It is Sunday, 07:30 local time'));
+    expect(p, contains('- Name: Taha'));
+  });
 }

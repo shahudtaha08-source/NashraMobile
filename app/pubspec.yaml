@@ -41,6 +41,11 @@ dependencies:
 
   # On-device AI (Gemma 4 E2B via LiteRT-LM). Upgrade both together.
   shared_preferences: ^2.5.0
+
+  # Check-in reminders (local notifications, no internet needed).
+  flutter_local_notifications: ^19.5.0
+  timezone: ^0.10.0
+
   flutter_edge_ai: ^2.7.2
   flutter_edge_ai_litertlm: ^1.21.1
 

@@ -1,3 +1,5 @@
+import 'checkin_schedule.dart';
+
 enum UserGender { unspecified, male, female }
 
 /// What the user told Nashra about themselves. Stays on the phone and is
@@ -8,6 +10,8 @@ class UserProfile {
     this.gender = UserGender.unspecified,
     this.notes = '',
     this.useSampling = false,
+    this.remindersEnabled = false,
+    this.reminderMinutes = defaultCheckInMinutes,
   });
 
   static const UserProfile empty = UserProfile();
@@ -24,17 +28,27 @@ class UserProfile {
   /// Experimental: random sampling for more varied answers (off by default).
   final bool useSampling;
 
+  /// Check-in notifications through the day (off by default).
+  final bool remindersEnabled;
+
+  /// Check-in times as minutes after midnight, sorted.
+  final List<int> reminderMinutes;
+
   UserProfile copyWith({
     String? name,
     UserGender? gender,
     String? notes,
     bool? useSampling,
+    bool? remindersEnabled,
+    List<int>? reminderMinutes,
   }) {
     return UserProfile(
       name: name ?? this.name,
       gender: gender ?? this.gender,
       notes: notes ?? this.notes,
       useSampling: useSampling ?? this.useSampling,
+      remindersEnabled: remindersEnabled ?? this.remindersEnabled,
+      reminderMinutes: reminderMinutes ?? this.reminderMinutes,
     );
   }
 

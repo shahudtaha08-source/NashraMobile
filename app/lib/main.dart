@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter_edge_ai/flutter_edge_ai.dart' show FlutterEdgeAi;
 import 'package:flutter_edge_ai_litertlm/flutter_edge_ai_litertlm.dart'
     show LiteRtLmEngine;
@@ -9,11 +10,16 @@ import 'ai/reply_provider.dart';
 import 'app/theme/nashra_tokens.dart';
 import 'app/widgets/model_setup_banner.dart';
 import 'app/widgets/profile_sheet.dart';
+import 'app/widgets/rating_row.dart';
 import 'app/widgets/typing_indicator.dart';
 import 'application/chat_controller.dart';
+import 'application/feedback_controller.dart';
+import 'application/feedback_store.dart';
+import 'application/local_notification_reminders.dart';
 import 'application/model_setup_controller.dart';
 import 'application/profile_controller.dart';
 import 'application/profile_store.dart';
+import 'application/reminder_scheduler.dart';
 import 'domain/entities/chat_enums.dart';
 import 'domain/entities/message.dart';
 import 'persistence/app_database.dart';
@@ -34,6 +40,12 @@ Future<void> main() async {
   final stores = LocalStores(database);
   final profile = ProfileController(SharedPreferencesProfileStore());
   await profile.load();
+  final feedback = FeedbackController(SharedPreferencesFeedbackStore());
+  await feedback.load();
+  await ReminderSync(
+    profile: profile,
+    scheduler: LocalNotificationReminders(),
+  ).start();
   final ReplyProvider provider = EdgeAiReplyProvider(
     factsProvider: () => profile.facts,
     samplingProvider: () => profile.profile.useSampling,
@@ -50,6 +62,7 @@ Future<void> main() async {
       ),
       setup: setup,
       profile: profile,
+      feedback: feedback,
     ),
   );
 }
@@ -60,11 +73,13 @@ class NashraApp extends StatelessWidget {
     required this.controller,
     this.setup,
     this.profile,
+    this.feedback,
   });
 
   final ChatController controller;
   final ModelSetupController? setup;
   final ProfileController? profile;
+  final FeedbackController? feedback;
 
   @override
   Widget build(BuildContext context) {
@@ -84,12 +99,13 @@ class NashraApp extends StatelessWidget {
         controller: controller,
         setup: setup,
         profile: profile,
+        feedback: feedback,
       ),
     );
   }
 }
 
-enum _MenuAction { profile, clearChat }
+enum _MenuAction { profile, copyFeedback, clearChat }
 
 class ChatScreen extends StatefulWidget {
   const ChatScreen({
@@ -97,11 +113,13 @@ class ChatScreen extends StatefulWidget {
     required this.controller,
     this.setup,
     this.profile,
+    this.feedback,
   });
 
   final ChatController controller;
   final ModelSetupController? setup;
   final ProfileController? profile;
+  final FeedbackController? feedback;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -120,6 +138,36 @@ class _ChatScreenState extends State<ChatScreen> {
     super.initState();
     _chat.addListener(_scrollToEnd);
     _chat.load();
+  }
+
+  Future<void> _copyFeedback() async {
+    final feedback = widget.feedback;
+    if (feedback == null) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final text = feedback.exportJsonl(_chat.history);
+    if (text.isEmpty) {
+      messenger.showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Abhi koi rated jawab nahi hai. Jawab ke neeche thumbs up ya down dabao.',
+          ),
+        ),
+      );
+      return;
+    }
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            '${text.split('\n').length} rated jawab copy ho gaye. '
+            'Kahin paste karke mujhe bhej do.',
+          ),
+        ),
+      );
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Copy nahi ho paya: $e')));
+    }
   }
 
   Future<void> _confirmClearChat() async {
@@ -226,6 +274,8 @@ class _ChatScreenState extends State<ChatScreen> {
                 case _MenuAction.profile:
                   final profile = widget.profile;
                   if (profile != null) showProfileSheet(context, profile);
+                case _MenuAction.copyFeedback:
+                  _copyFeedback();
                 case _MenuAction.clearChat:
                   _confirmClearChat();
               }
@@ -235,6 +285,11 @@ class _ChatScreenState extends State<ChatScreen> {
                 value: _MenuAction.profile,
                 enabled: widget.profile != null,
                 child: const Text('Apne baare mein'),
+              ),
+              PopupMenuItem(
+                value: _MenuAction.copyFeedback,
+                enabled: widget.feedback != null,
+                child: const Text('Feedback copy karo'),
               ),
               const PopupMenuItem(
                 value: _MenuAction.clearChat,
@@ -329,7 +384,10 @@ class _ChatScreenState extends State<ChatScreen> {
             SizedBox(width: NashraSpacing.avatarGap),
           ],
           Flexible(
-            child: Container(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+            Container(
               constraints:
                   const BoxConstraints(maxWidth: NashraSizes.bubbleMaxWidth),
               padding: NashraSpacing.bubblePadding,
@@ -350,6 +408,13 @@ class _ChatScreenState extends State<ChatScreen> {
                     ? NashraTypography.userMessage
                     : NashraTypography.assistantMessage,
               ),
+            ),
+                if (!isUser && widget.feedback != null)
+                  RatingRow(
+                    controller: widget.feedback!,
+                    messageId: message.id,
+                  ),
+              ],
             ),
           ),
         ],

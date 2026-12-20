@@ -56,4 +56,47 @@ void main() {
     expect(store.saved.name, 'Taha');
     expect(find.text('Save'), findsNothing); // sheet closed
   });
+
+  testWidgets('reminder times can be removed and are saved', (tester) async {
+    final store = _MemoryStore();
+    final controller = ProfileController(store);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                onPressed: () => showProfileSheet(context, controller),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    // Times are hidden until reminders are switched on.
+    expect(find.byKey(const Key('reminder_time_540')), findsNothing);
+    await tester.ensureVisible(find.byKey(const Key('profile_reminders')));
+    await tester.tap(find.byKey(const Key('profile_reminders')));
+    await tester.pumpAndSettle();
+    expect(find.text('09:00'), findsOneWidget);
+    expect(find.text('21:00'), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('reminder_delete_720')));
+    await tester.tap(find.byKey(const Key('reminder_delete_720')));
+    await tester.pumpAndSettle();
+    expect(find.text('12:00'), findsNothing);
+
+    await tester.ensureVisible(find.text('Save'));
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+
+    expect(controller.profile.remindersEnabled, isTrue);
+    expect(controller.profile.reminderMinutes, [540, 900, 1080, 1260]);
+    expect(store.saved.reminderMinutes, [540, 900, 1080, 1260]);
+  });
 }
