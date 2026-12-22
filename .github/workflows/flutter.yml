@@ -34,6 +34,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -53,7 +54,25 @@ jobs:
             echo "No signing secrets: using the debug key (this APK cannot update an older install)."
           fi
       # Nashra's on-device runtime (LiteRT-LM) is arm64 only.
-      - run: flutter build apk --release --target-platform android-arm64
+      # Maven Central sometimes answers "429 Too Many Requests" to CI machines,
+      # so the build is retried, and a short error summary is left as an annotation.
+      - name: Build APK (retries when downloads are rate-limited)
+        shell: bash
+        run: |
+          set -o pipefail
+          for attempt in 1 2 3; do
+            echo "Build attempt $attempt"
+            if flutter build apk --release --target-platform android-arm64 2>&1 | tee build.log; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Build failed, waiting before the next attempt..."
+              sleep $((attempt * 90))
+            fi
+          done
+          msg=$(grep -A12 -m1 "What went wrong" build.log | tr '\n' ' ' | cut -c1-900)
+          echo "::error title=APK build failed::${msg:-see the job log}"
+          exit 1
       - uses: actions/upload-artifact@v4
         with:
           name: nashra-arm64-release-apk
