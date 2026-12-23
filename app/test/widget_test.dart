@@ -125,4 +125,27 @@ void main() {
     expect(find.byIcon(Icons.thumb_down_alt_rounded), findsOneWidget);
     expect(find.byIcon(Icons.thumb_up_alt_rounded), findsNothing);
   });
+
+  testWidgets('every message shows its date and time', (
+    WidgetTester tester,
+  ) async {
+    final controller = ChatController(
+      messages: InMemoryMessageRepository(),
+      conversations: InMemoryConversationRepository(),
+      provider: _CannedProvider(),
+    );
+
+    await tester.pumpWidget(NashraApp(controller: controller));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    // Her reply and his message: two stamps like "12 Dec, 10:42 PM".
+    expect(
+      find.textContaining(RegExp(r'\d{1,2} [A-Z][a-z]{2}.*, \d{1,2}:\d{2} (AM|PM)')),
+      findsNWidgets(2),
+    );
+  });
 }

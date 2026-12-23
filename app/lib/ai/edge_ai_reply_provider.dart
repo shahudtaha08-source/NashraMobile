@@ -21,7 +21,7 @@ class EdgeAiReplyProvider implements ReplyProvider {
     this.factsProvider,
     this.samplingProvider,
     this.genderProvider,
-    this.maxContextMessages = 8,
+    this.maxContextMessages = 12,
     this.maxOutputTokens = 160,
     this.useSampling = false,
     this.temperature = 0.8,
@@ -30,7 +30,9 @@ class EdgeAiReplyProvider implements ReplyProvider {
     this.responseTimeout = const Duration(seconds: 120),
   });
 
-  static const int defaultMaxTokens = 2048;
+  /// Context window. The persona prompt alone takes about a thousand tokens,
+  /// so 2048 left almost no room for the conversation.
+  static const int defaultMaxTokens = 4096;
   static const String modelIdentifier = 'gemma-4-e2b-it';
 
   /// Fixed facts about the user, injected into the system prompt.

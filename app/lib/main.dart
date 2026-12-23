@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'ai/edge_ai_model_installer.dart';
 import 'ai/edge_ai_reply_provider.dart';
 import 'ai/reply_provider.dart';
+import 'app/format/message_stamp.dart';
 import 'app/theme/nashra_tokens.dart';
 import 'app/widgets/model_setup_banner.dart';
 import 'app/widgets/profile_sheet.dart';
@@ -15,6 +16,8 @@ import 'app/widgets/typing_indicator.dart';
 import 'application/chat_controller.dart';
 import 'application/feedback_controller.dart';
 import 'application/feedback_store.dart';
+import 'application/followup_scheduler.dart';
+import 'application/local_notification_followups.dart';
 import 'application/local_notification_reminders.dart';
 import 'application/model_setup_controller.dart';
 import 'application/profile_controller.dart';
@@ -53,13 +56,20 @@ Future<void> main() async {
   );
   final setup = ModelSetupController(EdgeAiModelInstaller())..check();
 
+  final chat = ChatController(
+    messages: stores.messages,
+    conversations: stores.conversations,
+    provider: provider,
+  );
+  FollowUpSync(
+    chat: chat,
+    profile: profile,
+    scheduler: LocalNotificationFollowUps(),
+  ).start();
+
   runApp(
     NashraApp(
-      controller: ChatController(
-        messages: stores.messages,
-        conversations: stores.conversations,
-        provider: provider,
-      ),
+      controller: chat,
       setup: setup,
       profile: profile,
       feedback: feedback,
@@ -402,11 +412,31 @@ class _ChatScreenState extends State<ChatScreen> {
                       Radius.circular(isUser ? NashraSizes.bubbleTailRadius : NashraSizes.bubbleRadius),
                 ),
               ),
-              child: Text(
-                message.content,
-                style: isUser
-                    ? NashraTypography.userMessage
-                    : NashraTypography.assistantMessage,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    message.content,
+                    style: isUser
+                        ? NashraTypography.userMessage
+                        : NashraTypography.assistantMessage,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    formatMessageStamp(
+                      message.createdAtUtc.toLocal(),
+                      now: DateTime.now(),
+                    ),
+                    key: Key('stamp_${message.id}'),
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isUser
+                          ? const Color(0xB3FFFFFF)
+                          : NashraColors.hint,
+                    ),
+                  ),
+                ],
               ),
             ),
                 if (!isUser && widget.feedback != null)

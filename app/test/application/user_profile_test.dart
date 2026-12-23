@@ -59,6 +59,14 @@ void main() {
     );
   });
 
+  test('follow-ups are off by default and copyWith can turn them on', () {
+    expect(UserProfile.empty.followUpsEnabled, isFalse);
+    expect(
+      UserProfile.empty.copyWith(followUpsEnabled: true).followUpsEnabled,
+      isTrue,
+    );
+  });
+
   test('copyWith changes only what is given', () {
     const p = UserProfile(name: 'A', gender: UserGender.male, notes: 'n');
     final q = p.copyWith(name: 'B');

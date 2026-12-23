@@ -15,6 +15,7 @@ class SharedPreferencesProfileStore implements ProfileStore {
   static const _sampling = 'profile.sampling';
   static const _reminders = 'profile.reminders';
   static const _reminderMinutes = 'profile.reminder_minutes';
+  static const _followUps = 'profile.followups';
 
   static List<int> _loadMinutes(List<String>? raw) {
     if (raw == null) return defaultCheckInMinutes;
@@ -37,6 +38,7 @@ class SharedPreferencesProfileStore implements ProfileStore {
       useSampling: prefs.getBool(_sampling) ?? false,
       remindersEnabled: prefs.getBool(_reminders) ?? false,
       reminderMinutes: _loadMinutes(prefs.getStringList(_reminderMinutes)),
+      followUpsEnabled: prefs.getBool(_followUps) ?? false,
     );
   }
 
@@ -48,6 +50,7 @@ class SharedPreferencesProfileStore implements ProfileStore {
     await prefs.setString(_notes, profile.notes);
     await prefs.setBool(_sampling, profile.useSampling);
     await prefs.setBool(_reminders, profile.remindersEnabled);
+    await prefs.setBool(_followUps, profile.followUpsEnabled);
     await prefs.setStringList(
       _reminderMinutes,
       profile.reminderMinutes.map((m) => m.toString()).toList(),

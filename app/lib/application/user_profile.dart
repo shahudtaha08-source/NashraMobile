@@ -12,6 +12,7 @@ class UserProfile {
     this.useSampling = false,
     this.remindersEnabled = false,
     this.reminderMinutes = defaultCheckInMinutes,
+    this.followUpsEnabled = false,
   });
 
   static const UserProfile empty = UserProfile();
@@ -34,6 +35,9 @@ class UserProfile {
   /// Check-in times as minutes after midnight, sorted.
   final List<int> reminderMinutes;
 
+  /// Nashra messages first when the chat has been quiet for a few hours.
+  final bool followUpsEnabled;
+
   UserProfile copyWith({
     String? name,
     UserGender? gender,
@@ -41,6 +45,7 @@ class UserProfile {
     bool? useSampling,
     bool? remindersEnabled,
     List<int>? reminderMinutes,
+    bool? followUpsEnabled,
   }) {
     return UserProfile(
       name: name ?? this.name,
@@ -49,6 +54,7 @@ class UserProfile {
       useSampling: useSampling ?? this.useSampling,
       remindersEnabled: remindersEnabled ?? this.remindersEnabled,
       reminderMinutes: reminderMinutes ?? this.reminderMinutes,
+      followUpsEnabled: followUpsEnabled ?? this.followUpsEnabled,
     );
   }
 

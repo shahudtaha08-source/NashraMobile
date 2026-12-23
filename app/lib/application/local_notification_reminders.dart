@@ -38,7 +38,7 @@ class LocalNotificationReminders implements ReminderScheduler {
     final granted = await android?.requestNotificationsPermission() ?? true;
     if (!granted) return false;
 
-    await _plugin.cancelAll();
+    await _cancelCheckIns();
     final times = nextCheckInTimes(DateTime.now(), minutes: minutes);
     for (var i = 0; i < times.length; i++) {
       await _plugin.zonedSchedule(
@@ -58,6 +58,12 @@ class LocalNotificationReminders implements ReminderScheduler {
   @override
   Future<void> disable() async {
     await _init();
-    await _plugin.cancelAll();
+    await _cancelCheckIns();
+  }
+
+  Future<void> _cancelCheckIns() async {
+    for (var id = 1; id <= maxCheckIns; id++) {
+      await _plugin.cancel(id);
+    }
   }
 }

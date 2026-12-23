@@ -34,6 +34,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
   late bool _useSampling;
   late bool _reminders;
   late List<int> _minutes;
+  late bool _followUps;
 
   @override
   void initState() {
@@ -45,6 +46,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
     _useSampling = p.useSampling;
     _reminders = p.remindersEnabled;
     _minutes = List<int>.of(p.reminderMinutes);
+    _followUps = p.followUpsEnabled;
   }
 
   @override
@@ -78,6 +80,7 @@ class _ProfileSheetState extends State<_ProfileSheet> {
         useSampling: _useSampling,
         remindersEnabled: _reminders,
         reminderMinutes: normalizeCheckInMinutes(_minutes),
+        followUpsEnabled: _followUps,
       ),
     );
     navigator.pop();
@@ -179,6 +182,16 @@ class _ProfileSheetState extends State<_ProfileSheet> {
                     ),
                 ],
               ),
+            SwitchListTile(
+              key: const Key('profile_followups'),
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Chup rehne pe Nashra khud yaad dilaye'),
+              subtitle: const Text(
+                'Agar 3 ghante baat na ho to ek halka sa message, 6 ghante pe doosra. Raat 11 se subah 8 tak nahi.',
+              ),
+              value: _followUps,
+              onChanged: (v) => setState(() => _followUps = v),
+            ),
             SwitchListTile(
               key: const Key('profile_sampling'),
               contentPadding: EdgeInsets.zero,
