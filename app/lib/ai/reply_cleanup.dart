@@ -63,19 +63,64 @@ String matchUserGender(String text, UserGender gender) {
   }
 }
 
+List<String> _sentences(String text) => RegExp(r'[^.!?\n]+[.!?]*')
+    .allMatches(text)
+    .map((m) => m.group(0)!.trim())
+    .where((s) => s.isNotEmpty)
+    .toList();
+
+Set<String> _words(String sentence) => RegExp(r"[a-zA-Z']+")
+    .allMatches(sentence.toLowerCase())
+    .map((m) => m.group(0)!)
+    .toSet();
+
+double _overlap(Set<String> a, Set<String> b) {
+  final shared = a.intersection(b).length;
+  final all = a.union(b).length;
+  return all == 0 ? 0 : shared / all;
+}
+
+/// Removes sentences that say almost the same thing as a sentence in one of
+/// the [previousReplies]. A small model likes to open every reply with the same
+/// line ("Main bhi tumse baat karke achhi feel kar rahi hoon"); this keeps only
+/// what is new. If every sentence is a repeat, the reply is kept as it is.
+String dropRepeatedSentences(
+  String reply,
+  Iterable<String> previousReplies, {
+  double threshold = 0.6,
+  int minWords = 4,
+}) {
+  final seen = <Set<String>>[
+    for (final previous in previousReplies)
+      for (final sentence in _sentences(previous))
+        if (_words(sentence).length >= minWords) _words(sentence),
+  ];
+  final kept = <String>[];
+  for (final sentence in _sentences(reply)) {
+    final words = _words(sentence);
+    final repeated = words.length >= minWords &&
+        seen.any((old) => _overlap(words, old) >= threshold);
+    if (!repeated) kept.add(sentence);
+  }
+  return kept.isEmpty ? reply : kept.join(' ');
+}
+
 /// Final safety net applied to every model reply before it is shown or saved.
 ///
 /// * drops "Wa alaikum assalam" when the user did not greet with a salam
 ///   (the small model keeps opening with it);
+/// * drops sentences she already said in earlier replies;
 /// * fixes the gender of verbs that address the user.
 String cleanReply({
   required String userMessage,
   required String reply,
   UserGender gender = UserGender.unspecified,
+  Iterable<String> previousReplies = const [],
 }) {
   var text = reply.trim();
   if (!looksLikeSalam(userMessage)) {
     text = stripLeadingSalam(text);
   }
+  text = dropRepeatedSentences(text, previousReplies);
   return matchUserGender(text, gender).trim();
 }

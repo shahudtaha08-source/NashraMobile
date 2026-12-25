@@ -4,6 +4,7 @@ import 'package:meri_nashra/ai/unavailable_reply_provider.dart';
 import 'package:meri_nashra/ai/reply_provider.dart';
 import 'package:meri_nashra/application/feedback_controller.dart';
 import 'package:meri_nashra/application/feedback_store.dart';
+import 'package:meri_nashra/application/reply_links.dart';
 import 'package:meri_nashra/domain/entities/chat_enums.dart';
 import 'package:meri_nashra/domain/entities/message.dart';
 import 'package:meri_nashra/application/chat_controller.dart';
@@ -20,6 +21,16 @@ class _MemoryFeedbackStore implements FeedbackStore {
   @override
   Future<void> save(Map<String, ReplyRating> ratings) async =>
       saved = Map.of(ratings);
+}
+
+class _MemoryLinkStore implements ReplyLinkStore {
+  Map<String, String> saved = {};
+
+  @override
+  Future<Map<String, String>> load() async => Map.of(saved);
+
+  @override
+  Future<void> save(Map<String, String> links) async => saved = Map.of(links);
 }
 
 class _CannedProvider implements ReplyProvider {
@@ -147,5 +158,59 @@ void main() {
       find.textContaining(RegExp(r'\d{1,2} [A-Z][a-z]{2}.*, \d{1,2}:\d{2} (AM|PM)')),
       findsNWidgets(2),
     );
+  });
+
+  testWidgets('long-press a message to reply to it with a quote', (
+    WidgetTester tester,
+  ) async {
+    final links = ReplyLinks(_MemoryLinkStore());
+    final controller = ChatController(
+      messages: InMemoryMessageRepository(),
+      conversations: InMemoryConversationRepository(),
+      provider: _CannedProvider(),
+      links: links,
+    );
+
+    await tester.pumpWidget(NashraApp(controller: controller, links: links));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Theek hoon, tum sunao.'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reply_preview')), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField), 'haan theek');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('reply_preview')), findsNothing);
+    expect(find.text('Nashra: Theek hoon, tum sunao.'), findsOneWidget);
+  });
+
+  testWidgets('the reply preview can be cancelled', (
+    WidgetTester tester,
+  ) async {
+    final controller = ChatController(
+      messages: InMemoryMessageRepository(),
+      conversations: InMemoryConversationRepository(),
+      provider: _CannedProvider(),
+    );
+
+    await tester.pumpWidget(NashraApp(controller: controller));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Hello');
+    await tester.tap(find.byIcon(Icons.arrow_upward_rounded));
+    await tester.pumpAndSettle();
+
+    await tester.longPress(find.text('Hello'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reply_preview')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('reply_cancel')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('reply_preview')), findsNothing);
   });
 }

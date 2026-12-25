@@ -124,6 +124,10 @@ class EdgeAiReplyProvider implements ReplyProvider {
           userMessage: turn.newest,
           reply: text,
           gender: genderProvider?.call() ?? UserGender.unspecified,
+          previousReplies: [
+            for (final t in turn.context)
+              if (!t.isUser) t.text,
+          ],
         );
         return ReplyResult(
           text: cleaned.isEmpty ? text : cleaned,

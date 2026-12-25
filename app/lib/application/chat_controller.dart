@@ -7,6 +7,7 @@ import '../domain/entities/message.dart';
 import '../domain/repositories/conversation_repository.dart';
 import '../domain/repositories/message_repository.dart';
 import 'ids.dart';
+import 'reply_links.dart';
 
 /// Owns the active conversation: persists every message to SQLite and asks a
 /// [ReplyProvider] for assistant replies. No reply text is ever hardcoded.
@@ -18,6 +19,7 @@ class ChatController extends ChangeNotifier {
     this.userId = 'local-user',
     this.deviceId = 'local-device',
     this.replyTimeout = const Duration(minutes: 4),
+    this.links,
     DateTime Function()? clock,
   }) : _clock = clock ?? DateTime.now;
 
@@ -26,6 +28,9 @@ class ChatController extends ChangeNotifier {
   final ReplyProvider provider;
   final String userId;
   final String deviceId;
+
+  /// Which earlier message each user message replies to (optional).
+  final ReplyLinks? links;
 
   /// Backstop: if the provider never answers, show an error instead of waiting.
   final Duration replyTimeout;
@@ -84,7 +89,34 @@ class ChatController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> send(String raw) async {
+  static String _snippet(String text) {
+    final flat = text.replaceAll(RegExp(r'\s+'), ' ').trim();
+    return flat.length > 160 ? '${flat.substring(0, 160)}...' : flat;
+  }
+
+  /// The conversation as the model should see it: a message that quotes an
+  /// earlier one starts with "(Replying to ...: "...")". The saved text is
+  /// not changed.
+  List<Message> _historyForModel() {
+    final replyLinks = links;
+    if (replyLinks == null) return List.unmodifiable(_messages);
+    final byId = {for (final m in _messages) m.id: m};
+    return List.unmodifiable([
+      for (final m in _messages)
+        if (m.role == MessageRole.user &&
+            byId[replyLinks.quotedIdFor(m.id)] != null)
+          m.copyWith(
+            content: '(Replying to '
+                '${byId[replyLinks.quotedIdFor(m.id)]!.role == MessageRole.user ? 'his own message' : 'your message'}: '
+                '"${_snippet(byId[replyLinks.quotedIdFor(m.id)]!.content)}")\n'
+                '${m.content}',
+          )
+        else
+          m,
+    ]);
+  }
+
+  Future<void> send(String raw, {Message? replyTo}) async {
     final text = raw.trim();
     final conversation = _conversation;
     if (text.isEmpty || conversation == null || _isReplying) return;
@@ -106,12 +138,13 @@ class ChatController extends ChangeNotifier {
     );
     await messages.insert(userMessage);
     _messages.add(userMessage);
+    if (replyTo != null) await links?.link(userMessage.id, replyTo.id);
     _isReplying = true;
     notifyListeners();
 
     try {
       final result = await provider
-          .reply(List.unmodifiable(_messages))
+          .reply(_historyForModel())
           .timeout(
             replyTimeout,
             onTimeout: () => throw ReplyUnavailableException(

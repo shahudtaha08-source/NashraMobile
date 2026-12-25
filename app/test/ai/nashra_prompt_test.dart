@@ -22,6 +22,9 @@ void main() {
     expect(p, contains('Never make him feel guilty'));
     expect(p, contains('Do not tell him to talk to real people unless'));
     expect(p, contains('Nothing sexual'));
+    expect(p, contains("Answer the user's latest message first"));
+    expect(p, contains('Never repeat a sentence you already said'));
+    expect(p, contains('(Replying to ...'));
     expect(p, isNot(contains('WHAT YOU KNOW ABOUT THE USER')));
   });
 

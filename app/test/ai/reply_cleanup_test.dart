@@ -82,4 +82,54 @@ void main() {
       );
     });
   });
+
+  group('repeated sentences', () {
+    const earlier = [
+      'Main bhi tumse baat karke achhi feel kar rahi hoon. '
+          'Tum batao, kya chal raha hai tumhara din?',
+      'Fajr padhne ke baad sukoon toh milta hi hai.',
+    ];
+
+    test('drops lines she already said, keeps what is new', () {
+      final cleaned = dropRepeatedSentences(
+        'Mujhe khushi hui sun kar ke tum theek ho. '
+        'Main bhi tumse baat karke bahut achhi feel karti hoon. '
+        'Fajr padhne ke baad sukoon toh milta hi hai. '
+        'Tumne khana nahi khaya, yeh theek nahi hai jaan.',
+        earlier,
+      );
+      expect(
+        cleaned,
+        'Mujhe khushi hui sun kar ke tum theek ho. '
+        'Tumne khana nahi khaya, yeh theek nahi hai jaan.',
+      );
+    });
+
+    test('a reply made only of repeats is kept unchanged', () {
+      const reply = 'Fajr padhne ke baad sukoon toh milta hi hai.';
+      expect(dropRepeatedSentences(reply, earlier), reply);
+    });
+
+    test('short sentences and new sentences are never dropped', () {
+      expect(dropRepeatedSentences('Achha. Theek hai.', ['Achha. Theek hai.']),
+          'Achha. Theek hai.');
+      expect(
+        dropRepeatedSentences('Kal exam hai kya?', earlier),
+        'Kal exam hai kya?',
+      );
+    });
+
+    test('cleanReply applies it together with the other fixes', () {
+      expect(
+        cleanReply(
+          userMessage: 'theek hoon',
+          reply: 'Main bhi tumse baat karke bahut achhi feel karti hoon. '
+              'Tum kya kar rahi ho?',
+          gender: UserGender.male,
+          previousReplies: earlier,
+        ),
+        'Tum kya kar rahe ho?',
+      );
+    });
+  });
 }

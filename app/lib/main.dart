@@ -22,6 +22,7 @@ import 'application/local_notification_reminders.dart';
 import 'application/model_setup_controller.dart';
 import 'application/profile_controller.dart';
 import 'application/profile_store.dart';
+import 'application/reply_links.dart';
 import 'application/reminder_scheduler.dart';
 import 'domain/entities/chat_enums.dart';
 import 'domain/entities/message.dart';
@@ -56,10 +57,13 @@ Future<void> main() async {
   );
   final setup = ModelSetupController(EdgeAiModelInstaller())..check();
 
+  final links = ReplyLinks(SharedPreferencesReplyLinkStore());
+  await links.load();
   final chat = ChatController(
     messages: stores.messages,
     conversations: stores.conversations,
     provider: provider,
+    links: links,
   );
   FollowUpSync(
     chat: chat,
@@ -73,6 +77,7 @@ Future<void> main() async {
       setup: setup,
       profile: profile,
       feedback: feedback,
+      links: links,
     ),
   );
 }
@@ -84,12 +89,14 @@ class NashraApp extends StatelessWidget {
     this.setup,
     this.profile,
     this.feedback,
+    this.links,
   });
 
   final ChatController controller;
   final ModelSetupController? setup;
   final ProfileController? profile;
   final FeedbackController? feedback;
+  final ReplyLinks? links;
 
   @override
   Widget build(BuildContext context) {
@@ -110,6 +117,7 @@ class NashraApp extends StatelessWidget {
         setup: setup,
         profile: profile,
         feedback: feedback,
+        links: links,
       ),
     );
   }
@@ -124,12 +132,14 @@ class ChatScreen extends StatefulWidget {
     this.setup,
     this.profile,
     this.feedback,
+    this.links,
   });
 
   final ChatController controller;
   final ModelSetupController? setup;
   final ProfileController? profile;
   final FeedbackController? feedback;
+  final ReplyLinks? links;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -200,16 +210,34 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
-    if (confirmed == true) await _chat.clear();
+    if (confirmed == true) {
+      await _chat.clear();
+      if (mounted) setState(() => _replyingTo = null);
+    }
   }
+
+  Message? _replyingTo;
+
+  Message? _messageById(String id) {
+    for (final m in _chat.history) {
+      if (m.id == id) return m;
+    }
+    return null;
+  }
+
+  static String _quoteLabel(Message m) =>
+      '${m.role == MessageRole.user ? 'Tum' : 'Nashra'}: '
+      '${m.content.replaceAll(RegExp(r'\s+'), ' ').trim()}';
 
   void _sendMessage() {
     final text = _messageController.text.trim();
 
     if (text.isEmpty) return;
 
+    final replyTo = _replyingTo;
     _messageController.clear();
-    _chat.send(text);
+    setState(() => _replyingTo = null);
+    _chat.send(text, replyTo: replyTo);
   }
 
   void _scrollToEnd() {
@@ -361,6 +389,33 @@ class _ChatScreenState extends State<ChatScreen> {
               );
             },
           ),
+          if (_replyingTo != null)
+            Container(
+              key: const Key('reply_preview'),
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 0),
+              padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+              decoration: BoxDecoration(
+                color: NashraColors.softBlue,
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Reply: ${_quoteLabel(_replyingTo!)}',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: NashraTypography.hint,
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('reply_cancel'),
+                    icon: const Icon(Icons.close, size: 18),
+                    onPressed: () => setState(() => _replyingTo = null),
+                  ),
+                ],
+              ),
+            ),
           _buildMessageInput(),
         ],
       ),
@@ -369,6 +424,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Widget _buildMessageBubble(Message message) {
     final isUser = message.role == MessageRole.user;
+    final quotedId = widget.links?.quotedIdFor(message.id);
+    final quote = quotedId == null ? null : _messageById(quotedId);
 
     return Padding(
       padding: NashraSpacing.messagePadding,
@@ -397,7 +454,11 @@ class _ChatScreenState extends State<ChatScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-            Container(
+            GestureDetector(
+              key: Key('bubble_${message.id}'),
+              behavior: HitTestBehavior.opaque,
+              onLongPress: () => setState(() => _replyingTo = message),
+              child: Container(
               constraints:
                   const BoxConstraints(maxWidth: NashraSizes.bubbleMaxWidth),
               padding: NashraSpacing.bubblePadding,
@@ -416,6 +477,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
+                  if (quote != null) ...[
+                    _QuoteBox(text: _quoteLabel(quote), onUser: isUser),
+                    const SizedBox(height: 6),
+                  ],
                   Text(
                     message.content,
                     style: isUser
@@ -438,6 +503,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   ),
                 ],
               ),
+            ),
             ),
                 if (!isUser && widget.feedback != null)
                   RatingRow(
@@ -509,6 +575,34 @@ class _ChatScreenState extends State<ChatScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The earlier message a bubble is replying to.
+class _QuoteBox extends StatelessWidget {
+  const _QuoteBox({required this.text, required this.onUser});
+
+  final String text;
+  final bool onUser;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: onUser ? const Color(0x26FFFFFF) : const Color(0x14000000),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        text,
+        maxLines: 2,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: 12,
+          color: onUser ? const Color(0xE6FFFFFF) : NashraColors.hint,
         ),
       ),
     );
